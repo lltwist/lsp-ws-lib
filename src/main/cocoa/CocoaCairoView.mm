@@ -135,6 +135,11 @@
     return self;
 } 
 
+static void release_cairo_surface(void *info, const void *data, size_t size)
+{
+    cairo_surface_destroy(static_cast<cairo_surface_t *>(info));
+}
+
 - (CGImageRef)renderCairoImage
 {
     cairo_surface_flush(self->_imageSurface);
@@ -147,7 +152,13 @@
     CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
     CGBitmapInfo bitmapInfo = kCGBitmapByteOrder32Host | kCGImageAlphaPremultipliedFirst;
 
-    CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, data, stride * height, NULL);
+    // The image must own the pixel data: drawRect destroys the surface right after
+    // painting, but keeps the image as the last frame for later repaints. Without the
+    // reference the cached image points to freed memory, which is quickly reused by
+    // the next (blank) surface, and the view flashes black during live resize.
+    CGDataProviderRef provider = CGDataProviderCreateWithData(
+        cairo_surface_reference(self->_imageSurface), data, stride * height,
+        release_cairo_surface);
 
     CGImageRef image = CGImageCreate(width,  height, 8, 32, stride,
         colorSpace, bitmapInfo, provider, NULL, false, kCGRenderingIntentDefault);
