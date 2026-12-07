@@ -781,9 +781,17 @@ namespace lsp
                 if (res != STATUS_OK)
                     return res;
                 
-                // Apply constrains to Cocoa Window
-                [window setContentMinSize:NSMakeSize(c.nMinWidth, c.nMinHeight)];
-                [window setContentMaxSize:NSMakeSize(c.nMaxWidth, c.nMaxHeight)];
+                // Apply constrains to Cocoa Window. Negative value means 'no limit':
+                // passed as-is, a negative maximum makes AppKit collapse the window
+                // to zero size as soon as the user starts resizing it.
+                [window setContentMinSize:NSMakeSize(
+                    (c.nMinWidth > 0) ? c.nMinWidth : 1,
+                    (c.nMinHeight > 0) ? c.nMinHeight : 1)];
+                [window setContentMaxSize:NSMakeSize(
+                    (c.nMaxWidth > 0) ? c.nMaxWidth : FLT_MAX,
+                    (c.nMaxHeight > 0) ? c.nMaxHeight : FLT_MAX)];
+                lsp_trace("window hints: min=%dx%d max=%dx%d",
+                    int(c.nMinWidth), int(c.nMinHeight), int(c.nMaxWidth), int(c.nMaxHeight));
 
                 return STATUS_OK;
             }
